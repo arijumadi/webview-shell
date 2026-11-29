@@ -39,6 +39,7 @@ param(
     [switch]$Camera,
     [switch]$Microphone,
     [switch]$ExternalInBrowser,
+    [switch]$BrowserBridge,
     [string[]]$AllowedHosts = @(),
     [switch]$SkipBuild
 )
@@ -135,6 +136,7 @@ $defaultConfig = [ordered]@{
     camera = [bool]$Camera
     microphone = [bool]$Microphone
     openExternalInBrowser = [bool]$ExternalInBrowser
+    browserBridge = [bool]$BrowserBridge
     allowedHosts = @($AllowedHosts)
 }
 $json = $defaultConfig | ConvertTo-Json -Compress -Depth 5

@@ -62,6 +62,11 @@ on:
         required: false
         default: false
         type: boolean
+      browser_bridge:
+        description: "Keep Tauri-aware sites on their browser path (HTTP + SSE instead of IPC)"
+        required: false
+        default: false
+        type: boolean
       microphone:
         description: "Grant microphone permission to the page"
         required: false
@@ -178,6 +183,7 @@ jobs:
           APP_CLOSE_TO_TRAY: ${{ inputs.close_to_tray }}
           APP_CAMERA: ${{ inputs.camera }}
           APP_MICROPHONE: ${{ inputs.microphone }}
+          APP_BROWSER_BRIDGE: ${{ inputs.browser_bridge }}
           ICON_PATH: ${{ steps.repo_icon.outputs.path || steps.site_icon.outputs.path || steps.slug_icon.outputs.path }}
         run: |
           $params = @{
@@ -194,6 +200,7 @@ jobs:
           if ($env:APP_CLOSE_TO_TRAY -eq "true") { $params.CloseToTray = $true }
           if ($env:APP_CAMERA -eq "true") { $params.Camera = $true }
           if ($env:APP_MICROPHONE -eq "true") { $params.Microphone = $true }
+          if ($env:APP_BROWSER_BRIDGE -eq "true") { $params.BrowserBridge = $true }
 
           $icon = if ($env:ICON_PATH) { $env:ICON_PATH } elseif (Test-Path "branding/icon.png") { "branding/icon.png" } else { "" }
           if ($icon) { $params.Icon = $icon }

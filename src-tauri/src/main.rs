@@ -209,6 +209,45 @@ const NOTIFY_SHIM: &str = r#"
 })();
 "#;
 
+/// Keeps a site built with `@tauri-apps/api` on its own browser path.
+///
+/// Such a site probes for the IPC global the webview injects and, finding it,
+/// calls `plugin:*` commands that the ACL refuses for remote origins (see
+/// `capabilities/remote.json`) — the boot then fails. The global itself cannot be
+/// removed (Tauri defines it non-configurable), so the fix is to elect the site's
+/// own browser-mode hook first: commands go to its HTTP endpoint and the event
+/// stream to its SSE endpoint, exactly as when the site is opened in a browser.
+///
+/// The hook name is the site's, not the shell's; this shim is opt-in per build.
+const BROWSER_BRIDGE_SHIM: &str = r#"
+(() => {
+  if (window.__MCP_CHAT_MOCK__) return;
+
+  const post = async (command, args) => {
+    const response = await fetch("/api/invoke", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ command: String(command), args: args || {} }),
+    });
+    const text = await response.text();
+    if (!response.ok) throw text || ("Request failed (" + response.status + ")");
+    return text ? JSON.parse(text) : null;
+  };
+
+  window.__MCP_CHAT_MOCK__ = {
+    invoke: post,
+    subscribe(handler) {
+      const source = new EventSource("/api/events");
+      source.onmessage = (event) => {
+        try { handler(JSON.parse(event.data)); } catch (_) {}
+      };
+      return () => source.close();
+    },
+  };
+})();
+"#;
+
 /// Routes link clicks that would open a popup to the system browser.
 ///
 /// WebView2 popup handling proved unreliable for this case, so this works in layers:
@@ -319,6 +358,8 @@ struct AppConfig {
     allowed_hosts: Vec<String>,
     camera: bool,
     microphone: bool,
+    #[serde(rename = "browserBridge", alias = "browser_bridge")]
+    browser_bridge: bool,
 }
 
 impl Default for AppConfig {
@@ -340,6 +381,7 @@ impl Default for AppConfig {
             allowed_hosts: Vec::new(),
             camera: false,
             microphone: false,
+            browser_bridge: false,
         }
     }
 }
@@ -550,6 +592,8 @@ fn apply_args(config: &mut AppConfig, args: &[String]) {
             "--no-camera" => config.camera = false,
             "--microphone" => config.microphone = true,
             "--no-microphone" => config.microphone = false,
+            "--browser-bridge" => config.browser_bridge = true,
+            "--no-browser-bridge" => config.browser_bridge = false,
             _ => {}
         }
 
@@ -801,6 +845,14 @@ fn main() {
 
             if config.zoom_hotkeys {
                 scripts.push_str(ZOOM_SHIM);
+                scripts.push_str("\n;\n");
+            }
+
+            // Appended last on purpose: the shims above grab their IPC reference
+            // during this same script run. The bridge only decides which path the
+            // page takes, so it must be in place before the page parses.
+            if config.browser_bridge {
+                scripts.push_str(BROWSER_BRIDGE_SHIM);
                 scripts.push_str("\n;\n");
             }
 

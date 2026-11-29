@@ -58,6 +58,7 @@ Latest build: **[releases/latest](https://github.com/arijumadi/webview-shell/rel
 | Single instance | automatic | relaunching focuses the window that is already running |
 | Camera / microphone | `--camera --microphone` | grant media permissions to the page |
 | External links | `--external-in-browser` | cross-host navigation opens in the default browser |
+| Browser bridge | `--browser-bridge` | keeps a Tauri-aware site on its own HTTP/SSE path, so `plugin:*` calls are never attempted |
 
 Everything can be turned off: `--no-tray`, `--no-autostart`, `--no-zoom`, `--no-notify`.
 
